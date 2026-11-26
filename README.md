@@ -97,10 +97,10 @@ who owns it.
 
 | Week | Goal | Owner |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | Defense | |
+| 1 | Buffering and lines (`lines.asm`) | Yuan |
+| 2 | Matching (`match.asm`) | Renz |
+| 3 | Formatting and flags (`fmt.asm`, `args.asm`, added tests) | Eusef, JP |
+| 4 | Defense | Eusef, Yuan, Renz, JP |
 
 ## Subsystem Ownership
 
@@ -110,9 +110,9 @@ share one. The commit history must agree with this table.
 
 | Subsystem | Owner |
 |---|---|
-| Buffering and lines (`lines.asm`) | |
-| Matching (`match.asm`) | |
-| Formatting and flags (`fmt.asm`, `args.asm`, the tests you add) | |
+| Buffering and lines (`lines.asm`) | Yuan |
+| Matching (`match.asm`) | Renz |
+| Formatting and flags (`fmt.asm`, `args.asm`, the tests you add) | Eusef, JP |
 
 ## Quirks and Issues
 
