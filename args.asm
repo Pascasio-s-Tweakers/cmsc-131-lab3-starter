@@ -48,36 +48,96 @@
   section .note.GNU-stack noalloc noexec nowrite progbits
 %endif
 
+segment .data
+
+; The flag characters in bit order. A character's bit is 1 shifted left by
+; its index here: n=1, c=2, v=4, i=8, w=16.
+flag_table      db      "ncviw"
+FLAG_COUNT      equ     $ - flag_table
+
 segment .text
         global  _parse_args
 
+; Locals:
+;       [ebp-4]   the return value, read back after popa
+;       [ebp-8]   argv + argc, one past the last token
+
 _parse_args:
-        enter   0,0
+        enter   8,0
         pusha
+        cld
 
-        ;
-        ; TODO: parse.
-        ;
-        ; The steps the manual describes:
-        ;
-        ;   clear out->flags, out->pattern, out->path
-        ;   for each token in argv[1..argc-1]:
-        ;       if the token is a flag group:
-        ;           for each byte after the dash:
-        ;               find it in the table with repne scasb
-        ;               not found: return the byte
-        ;               set the bit for its index
-        ;       else if out->pattern is empty: out->pattern = token
-        ;       else if out->path is empty:    out->path = token
-        ;       else: return -1
-        ;   return -1 if the pattern or the path is still empty
-        ;   return 0
-        ;
-        ; After repne scasb finds a byte, ecx has been decremented once for
-        ; the hit as well. Work the index out from that before you shift.
-        ;
+        mov     edx, [ebp+16]           ; edx = out
+        mov     dword [edx], 0          ; out->flags
+        mov     dword [edx+4], 0        ; out->pattern
+        mov     dword [edx+8], 0        ; out->path
 
+        mov     ebx, [ebp+12]           ; ebx = argv
+        mov     eax, [ebp+8]
+        lea     eax, [ebx+eax*4]
+        mov     [ebp-8], eax            ; end of argv
+        add     ebx, 4                  ; skip argv[0]
+
+.next_token:
+        cmp     ebx, [ebp-8]
+        jae     .tokens_done
+        mov     esi, [ebx]              ; esi = this token
+
+        ; A flag group starts with '-' and has at least one more byte.
+        cmp     byte [esi], '-'
+        jne     .positional
+        cmp     byte [esi+1], 0
+        je      .positional
+        inc     esi                     ; esi = first flag byte
+
+.next_flag:
+        xor     eax, eax                ; zero-extend the byte for the return
+        lodsb
+        test    al, al
+        jz      .token_done
+        mov     edi, flag_table
+        mov     ecx, FLAG_COUNT
+        repne   scasb
+        jne     .unknown_flag
+        ; A hit at index k leaves ecx = FLAG_COUNT - 1 - k.
+        neg     ecx
+        add     ecx, FLAG_COUNT - 1     ; ecx = k
+        mov     eax, 1
+        shl     eax, cl
+        or      [edx], eax
+        jmp     .next_flag
+
+.positional:
+        cmp     dword [edx+4], 0
+        jne     .try_path
+        mov     [edx+4], esi            ; first positional: the pattern
+        jmp     .token_done
+.try_path:
+        cmp     dword [edx+8], 0
+        jne     .fail                   ; a third positional
+        mov     [edx+8], esi            ; second positional: the file
+
+.token_done:
+        add     ebx, 4
+        jmp     .next_token
+
+.tokens_done:
+        cmp     dword [edx+4], 0
+        je      .fail
+        cmp     dword [edx+8], 0
+        je      .fail
+        mov     dword [ebp-4], 0
+        jmp     .return
+
+.unknown_flag:
+        mov     [ebp-4], eax            ; the offending byte, as a positive int
+        jmp     .return
+
+.fail:
+        mov     dword [ebp-4], -1
+
+.return:
         popa
-        mov     eax, -1
+        mov     eax, [ebp-4]
         leave
         ret
