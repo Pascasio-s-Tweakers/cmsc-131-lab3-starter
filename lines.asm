@@ -46,7 +46,7 @@ segment .text
         global  _index_lines
 
 _index_lines:
-        enter   0,0
+        enter   4,0
         pusha
 
         ;
@@ -65,8 +65,48 @@ _index_lines:
         ; caller's max is always big enough. The routine must still stop
         ; writing at max.
         ;
-
+        mov edi, [ebp+8]      ; buf
+        mov ecx, [ebp+12]     ; len
+        mov esi, [ebp+16]     ; out
+        mov edx, [ebp+20]     ; max
+        mov dword [ebp-4], 0     ; line count
+        
+        mov ebx, edi          ; start of buffer for offset calculation
+        cmp ecx, 0
+        je .exit               ; if len == 0, exit with 0 lines
+        cmp edx, 0
+        je .exit               ; if max == 0, exit with 0 lines
+.buffer_loop:
+        test ecx, ecx
+        jz .exit
+        cmp [ebp-4], edx
+        jae .exit               ; if line count >= max, exit
+        
+        cld
+        mov al, 0x0A          ; newline character
+        repne scasb            ; search for newline in buffer
+        jne .last_line          ; if not found, handle last line
+        ; found a newline
+        mov eax, ebx            ; start address
+        sub eax, [ebp+8]            ; subtract buffer start to get offset
+        mov [esi], eax          ; store offset
+        lea eax, [edi-1]           ; load address of newline
+        sub eax, ebx            ; subtract start of line to get length
+        mov [esi+4], eax        ; store length
+        add esi, 8              ; move to next line entry
+        inc dword [ebp-4]       ; increment line count
+        mov ebx, edi             ; update start of line to after newline
+        jmp .buffer_loop
+.last_line:
+        mov eax, ebx            ; start address
+        sub eax, [ebp+8]            ; subtract buffer start to get offset
+        mov [esi], eax          ; store offset
+        lea eax, [edi]          ; load address of end of buffer, since no newline was found
+        sub eax, ebx            ; subtract start of line to get length
+        mov [esi+4], eax        ; store length
+        inc dword [ebp-4]       ; increment line count
+.exit:
         popa
-        mov     eax, 0
+        mov     eax, [ebp-4]  ; return line count
         leave
         ret
