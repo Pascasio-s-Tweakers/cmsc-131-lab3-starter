@@ -2,11 +2,6 @@
 ; match.asm - line_matches, substring search with case folding and word
 ; boundaries. Callable from C.
 ;
-; This is your starting point: it assembles and links as-is, so the build
-; works before you write any code. Right now it always returns 0 (no
-; match), which makes rengrep print nothing. Your job is to replace that
-; with the search described below.
-;
 ; The contract, from driver.c:
 ;
 ;       int line_matches(char *line, int linelen,
