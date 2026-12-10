@@ -9,3 +9,6 @@
 Makefile text eol=lf
 *.sh     text eol=lf
 *.txt    text eol=lf
+
+# crlf.txt tests CR handling, so git must keep its bytes as written.
+tests/crlf.txt -text

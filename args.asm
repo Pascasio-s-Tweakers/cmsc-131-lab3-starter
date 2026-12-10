@@ -2,11 +2,6 @@
 ; args.asm - parse_args, the command line to a flag set, a pattern, and a
 ; file name. Callable from C.
 ;
-; This is your starting point: it assembles and links as-is, so the build
-; works before you write any code. Right now it returns -1, which makes
-; rengrep print its usage line for every command. Nothing else runs until
-; this routine works, so write it first. It is the shortest of the four.
-;
 ; The contract, from driver.c:
 ;
 ;       struct args *out            [ebp+16]

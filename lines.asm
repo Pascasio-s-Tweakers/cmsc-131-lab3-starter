@@ -1,11 +1,6 @@
 ;
 ; lines.asm - index_lines, a file buffer to a list of lines. Callable from C.
 ;
-; This is your starting point: it assembles and links as-is, so the build
-; works before you write any code. Right now it returns 0 lines, which makes
-; rengrep print nothing. Your job is to replace that with the index
-; described below.
-;
 ; The contract, from driver.c:
 ;
 ;       int max                     [ebp+20]
@@ -27,10 +22,8 @@
 ;   * Preserve ebx, esi, edi, and ebp. Return the count in eax.
 ;   * No calls into the C standard library.
 ;
-; The manual calls this "buffer to line index". Walk the buffer, find the
-; newlines yourself, and record where each line starts and how long it
-; is. The driver reads the file into one buffer and uses your index to
-; treat it as a list of lines.
+; The manual calls this "buffer to line index". The driver reads the file
+; into one buffer and uses this index to treat it as a list of lines.
 ;
 
 ; Windows C puts a leading underscore on every exported name. Linux C does
@@ -45,68 +38,71 @@
 segment .text
         global  _index_lines
 
+; Locals:
+;       [ebp-4]   the line count, read back after popa
+;
+; Registers in the loop:
+;       edi       scan pointer, advanced by repne scasb
+;       ecx       bytes left to scan
+;       ebx       start of the current line
+;       esi       next free entry in out
+;       edx       max
+;
+; Each repne scasb finds the next newline. A hit closes the line from ebx
+; up to the newline. A miss means the bytes from ebx to the end of the
+; buffer are a final line with no newline. Running out of bytes right
+; after a newline adds nothing, so a trailing newline does not make an
+; extra empty line.
+
 _index_lines:
         enter   4,0
         pusha
-
-        ;
-        ; TODO: build the index.
-        ;
-        ; Walk buf looking for newline bytes (0x0A). Each newline closes
-        ; the line that ended before it. The tricky cases:
-        ;
-        ;   * If the file does not end with a newline, the bytes after the
-        ;     last newline still form a line. The last entry has no
-        ;     newline and must still be indexed.
-        ;   * An empty file produces zero lines, not one empty line.
-        ;
-        ; Watch the max capacity too. out holds max entries. A file of len
-        ; bytes has at most len lines, when every byte is a newline, so the
-        ; caller's max is always big enough. The routine must still stop
-        ; writing at max.
-        ;
-        mov edi, [ebp+8]      ; buf
-        mov ecx, [ebp+12]     ; len
-        mov esi, [ebp+16]     ; out
-        mov edx, [ebp+20]     ; max
-        mov dword [ebp-4], 0     ; line count
-        
-        mov ebx, edi          ; start of buffer for offset calculation
-        cmp ecx, 0
-        je .exit               ; if len == 0, exit with 0 lines
-        cmp edx, 0
-        je .exit               ; if max == 0, exit with 0 lines
-.buffer_loop:
-        test ecx, ecx
-        jz .exit
-        cmp [ebp-4], edx
-        jae .exit               ; if line count >= max, exit
-        
         cld
-        mov al, 0x0A          ; newline character
-        repne scasb            ; search for newline in buffer
-        jne .last_line          ; if not found, handle last line
-        ; found a newline
-        mov eax, ebx            ; start address
-        sub eax, [ebp+8]            ; subtract buffer start to get offset
-        mov [esi], eax          ; store offset
-        lea eax, [edi-1]           ; load address of newline
-        sub eax, ebx            ; subtract start of line to get length
-        mov [esi+4], eax        ; store length
-        add esi, 8              ; move to next line entry
-        inc dword [ebp-4]       ; increment line count
-        mov ebx, edi             ; update start of line to after newline
-        jmp .buffer_loop
+
+        mov     edi, [ebp+8]            ; edi = buf
+        mov     ecx, [ebp+12]           ; ecx = len
+        mov     esi, [ebp+16]           ; esi = out
+        mov     edx, [ebp+20]           ; edx = max
+        mov     dword [ebp-4], 0        ; count = 0
+        mov     ebx, edi                ; the first line starts at buf
+
+        test    ecx, ecx
+        jz      .exit                   ; an empty file has no lines
+        test    edx, edx
+        jz      .exit                   ; no room for any entry
+
+.next_line:
+        test    ecx, ecx
+        jz      .exit                   ; the buffer ended on a newline
+        cmp     [ebp-4], edx
+        jae     .exit                   ; out is full
+
+        mov     al, 0x0A
+        repne   scasb                   ; edi = one past the newline
+        jne     .last_line              ; no newline left
+
+        mov     eax, ebx
+        sub     eax, [ebp+8]
+        mov     [esi], eax              ; offset = line start - buf
+        lea     eax, [edi-1]
+        sub     eax, ebx
+        mov     [esi+4], eax            ; length = newline - line start
+        add     esi, 8
+        inc     dword [ebp-4]
+        mov     ebx, edi                ; the next line starts after it
+        jmp     .next_line
+
 .last_line:
-        mov eax, ebx            ; start address
-        sub eax, [ebp+8]            ; subtract buffer start to get offset
-        mov [esi], eax          ; store offset
-        lea eax, [edi]          ; load address of end of buffer, since no newline was found
-        sub eax, ebx            ; subtract start of line to get length
-        mov [esi+4], eax        ; store length
-        inc dword [ebp-4]       ; increment line count
+        mov     eax, ebx
+        sub     eax, [ebp+8]
+        mov     [esi], eax              ; offset = line start - buf
+        mov     eax, edi
+        sub     eax, ebx
+        mov     [esi+4], eax            ; length = buffer end - line start
+        inc     dword [ebp-4]
+
 .exit:
         popa
-        mov     eax, [ebp-4]  ; return line count
+        mov     eax, [ebp-4]            ; return the count
         leave
         ret
