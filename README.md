@@ -199,8 +199,8 @@ did about it.
   `-F -w` it also matches inside words: `grep -F -w e` selects
   `the cat sat`, while plain `grep -w e` does not. rengrep's output is the
   correct one in those cases. We treat the Ubuntu CI run as the result that
-  counts. On Windows we check `contract_test`, which does not use grep, and
-  we compare suspicious `-w` cells against grep without `-F`.
+  counts. On Windows we compare against the GNU grep 3.11 in WSL's Ubuntu
+  instead. It agrees with rengrep on every cell of the corpus.
 - **PowerShell drops an empty pattern.** In Windows PowerShell 5.1,
   `.\rengrep.exe "" file` passes no pattern argument at all, so rengrep
   prints its usage line and exits 2. This is the shell, not the parser. We
